@@ -159,6 +159,16 @@ Start the LM Studio server on port `1234`, load a tool-capable instruct model wi
 
 `AI:ResponseCulture` controls built-in response-language instructions and localized Quick Start examples. The fork currently includes `pt-BR`; unsupported cultures safely fall back to the repository's original English examples.
 
+### AI Assistant interface language
+
+The language of non-technical labels, buttons, hints, status messages and validation messages in the desktop AI Assistant is independent from the model response language. Set `AIInterfaceCulture` in `DBADash.exe.config` (the deployed form of `DBADashGUI/App.config`):
+
+```xml
+<add key="AIInterfaceCulture" value="pt-BR" />
+```
+
+Use `pt-BR` for Brazilian Portuguese or `en-US` for English, then restart the DBA Dash GUI. SQL Server terminology, model names, instance/database names, JSON field names and other technical values are not translated.
+
 | Key | Description |
 |---|---|
 | `ResponseCulture` | Response and Quick Start culture, such as `pt-BR`. Empty keeps the default behavior. |

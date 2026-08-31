@@ -28,4 +28,12 @@ Invoke-RestMethod http://localhost:5055/api/ai/diagnostics
 
 The model list in the DBA Dash GUI should display `Granite 4 Micro (Local)`. Quick Start examples and model responses use Brazilian Portuguese when `AI:ResponseCulture` is `pt-BR`.
 
+To translate the desktop AI Assistant buttons, labels and messages as well, set the following entry in `DBADash.exe.config` and restart the GUI:
+
+```xml
+<add key="AIInterfaceCulture" value="pt-BR" />
+```
+
+Change the value back to `en-US` to restore the English interface. Technical names and values are preserved in either language.
+
 Local inference is normally slower than a cloud model. Reduce `Anthropic:MaxTokens`, `AI:MaxRowsPerResultSet`, and `AI:MaxPromptDataChars` for faster responses on modest hardware.

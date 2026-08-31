@@ -5,6 +5,7 @@ Este é um fork comunitário e não oficial do [DBA Dash](https://github.com/tri
 ## Melhorias desta versão
 
 - perguntas rápidas do assistente de IA traduzidas para português do Brasil;
+- idioma configurável para botões, rótulos e mensagens não técnicas do Assistente de IA;
 - respostas em português, com formato adaptável e menos repetitivo;
 - suporte a modelos configurados localmente, incluindo servidores compatíveis com a API da Anthropic no LM Studio;
 - arquivos de exemplo e instruções para configuração local sem publicar credenciais.
