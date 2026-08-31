@@ -44,11 +44,12 @@ namespace DBADashGUI.AI
         Margin = new Padding(0, 6, 0, 4)
     };
     private readonly List<(string Category, string Question)> _allExamples = new();
-    private const string ExamplesPlaceholder = "Please select an example question";
+    private readonly AiUiLocalizer _ui = new(ConfigurationManager.AppSettings["AIInterfaceCulture"]);
+    private string ExamplesPlaceholder => _ui.Get("Please select an example question");
     private readonly Label lblExamplesHint = new()
     {
         Dock = DockStyle.Fill,
-        Text = "Pick a category and a sample question above or enter your own text in the box below.",
+        Text = string.Empty,
         TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
         AutoSize = false,
         Padding = new Padding(0, 2, 0, 6)
@@ -64,19 +65,19 @@ namespace DBADashGUI.AI
     };
     private readonly Label lblModel = new()
     {
-        Text = "Model",
+        Text = string.Empty,
         AutoSize = true,
         Dock = DockStyle.Left,
         TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
         Margin = new Padding(0, 0, 4, 0)
     };
-    private readonly Button btnAsk = new() { Text = "Ask", Dock = DockStyle.Fill, MinimumSize = new System.Drawing.Size(0, 36) };
+    private readonly Button btnAsk = new() { Dock = DockStyle.Fill, MinimumSize = new System.Drawing.Size(0, 36) };
     private readonly TextBox txtSummary = new() { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, ReadOnly = true };
     private readonly TextBox txtJson = new() { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Both, ReadOnly = true, WordWrap = false };
     private readonly WebView2Wrapper webViewSummary = new() { Dock = DockStyle.Fill };
     private readonly TabControl tabSummary = new() { Dock = DockStyle.Fill };
-    private readonly TabPage tabRenderedSummary = new("Rendered");
-    private readonly TabPage tabRawSummary = new("Raw");
+    private readonly TabPage tabRenderedSummary = new();
+    private readonly TabPage tabRawSummary = new();
 
     // Feedback footer
     private readonly Button btnThumbsUp = new() { Text = "\uD83D\uDC4D", Width = 36, Height = 28, Enabled = false };
@@ -89,7 +90,7 @@ namespace DBADashGUI.AI
     private string? _lastToolName;
     private string? _lastQuestionExcerpt;
 
-    private readonly GroupBox jsonGroup = new() { Text = "Tool Output (JSON)", Dock = DockStyle.Fill };
+    private readonly GroupBox jsonGroup = new() { Dock = DockStyle.Fill };
     private readonly TableLayoutPanel root = new() { Dock = DockStyle.Fill };
     private readonly Label lblStatus = new()
     {
@@ -119,11 +120,22 @@ namespace DBADashGUI.AI
     public AIAssistantControl()
     {
         _uiSynchronizationContext = SynchronizationContext.Current;
+        ApplyLocalizedText();
         BuildLayout();
         this.ApplyTheme();
         WireEvents();
         ApplyConfigVisibility();
         // Don't initialize yet - wait for repository connection
+    }
+
+    private void ApplyLocalizedText()
+    {
+        lblExamplesHint.Text = _ui.Get("Pick a category and a sample question above or enter your own text in the box below.");
+        lblModel.Text = _ui.Get("Model");
+        btnAsk.Text = _ui.Get("Ask");
+        tabRenderedSummary.Text = _ui.Get("Rendered");
+        tabRawSummary.Text = _ui.Get("Raw");
+        jsonGroup.Text = _ui.Get("Tool Output (JSON)");
     }
 
     /// <summary>
@@ -279,8 +291,7 @@ namespace DBADashGUI.AI
             // the tab, so the user is informed but can still use the service (issue #2000).
             if (serviceInfo.RepositoryMismatch)
             {
-                ShowStatusWarning("⚠ The local AI service may be connected to a different repository than the one you are viewing. " +
-                                  "If AI answers don't match this repository, check the AI service's repository connection.");
+                ShowStatusWarning($"⚠ {_ui.Get("The local AI service may be connected to a different repository than the one you are viewing. If AI answers don't match this repository, check the AI service's repository connection.")}");
             }
         }
         catch (Exception ex)
@@ -368,14 +379,14 @@ namespace DBADashGUI.AI
         private void ShowNoServiceMessage()
     {
         cboCategory.Items.Clear();
-        cboCategory.Items.Add("(AI service not configured - set up a shared service in the repository or configure a local service in Options)");
+        cboCategory.Items.Add($"({_ui.Get("AI service not configured - set up a shared service in the repository or configure a local service in Options")})");
         cboCategory.SelectedIndex = 0;
     }
 
     private void ShowServiceDisabledMessage()
     {
         cboCategory.Items.Clear();
-        cboCategory.Items.Add("(AI service disabled for this repository)");
+        cboCategory.Items.Add($"({_ui.Get("AI service disabled for this repository")})");
         cboCategory.SelectedIndex = 0;
         btnAsk.Enabled = false;
     }
@@ -383,9 +394,9 @@ namespace DBADashGUI.AI
     private void ShowServiceStartingMessage()
     {
         cboCategory.Items.Clear();
-        cboCategory.Items.Add("(AI service is starting up...)");
+        cboCategory.Items.Add($"({_ui.Get("AI service is starting up...")})");
         cboCategory.SelectedIndex = 0;
-        lblStatus.Text = "⏳ Waiting for AI service to complete registration. Retrying shortly...";
+        lblStatus.Text = $"⏳ {_ui.Get("Waiting for AI service to complete registration. Retrying shortly...")}";
         lblStatus.Visible = true;
         lblStatus.ForeColor = System.Drawing.Color.SteelBlue;
         btnAsk.Enabled = false;
@@ -401,9 +412,9 @@ namespace DBADashGUI.AI
     private void ShowNoApiKeyAccessMessage()
     {
         cboCategory.Items.Clear();
-        cboCategory.Items.Add("(AI service access restricted)");
+        cboCategory.Items.Add($"({_ui.Get("AI service access restricted")})");
         cboCategory.SelectedIndex = 0;
-        lblStatus.Text = "⚠ You do not have permission to use the AI service. Ask your DBA to grant you the AIUser role in the repository database.";
+        lblStatus.Text = $"⚠ {_ui.Get("You do not have permission to use the AI service. Ask your DBA to grant you the AIUser role in the repository database.")}";
         lblStatus.Visible = true;
         lblStatus.ForeColor = System.Drawing.Color.OrangeRed;
         btnAsk.Enabled = false;
@@ -412,11 +423,11 @@ namespace DBADashGUI.AI
     private void ShowServiceInactiveMessage(AIServiceDiscovery.ServiceInfo serviceInfo)
     {
         var lastSeen = serviceInfo.LastHeartbeat.HasValue
-            ? $"Last seen: {serviceInfo.LastHeartbeat.Value:g}"
-            : "Never active";
+            ? $"{_ui.Get("Last seen")}: {serviceInfo.LastHeartbeat.Value:g}"
+            : _ui.Get("Never active");
 
-        var sourceLabel = serviceInfo.Source == AIServiceDiscovery.ServiceSource.Local ? "Local" : "Shared";
-        lblStatus.Text = $"⚠ AI service ({sourceLabel}) is not responding. {lastSeen}";
+        var sourceLabel = serviceInfo.Source == AIServiceDiscovery.ServiceSource.Local ? _ui.Get("Local") : _ui.Get("Shared");
+        lblStatus.Text = $"⚠ {_ui.Get("AI service is not responding")} ({sourceLabel}). {lastSeen}";
         lblStatus.Visible = true;
         lblStatus.ForeColor = System.Drawing.Color.Orange;
     }
@@ -438,13 +449,13 @@ namespace DBADashGUI.AI
         examplesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         examplesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         examplesLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        examplesLayout.Controls.Add(new Label { Text = "Category", Dock = DockStyle.Fill, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Padding = new Padding(0, 0, 0, 0) }, 0, 0);
+        examplesLayout.Controls.Add(new Label { Text = _ui.Get("Category"), Dock = DockStyle.Fill, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Padding = new Padding(0, 0, 0, 0) }, 0, 0);
         examplesLayout.Controls.Add(cboCategory, 0, 1);
-        examplesLayout.Controls.Add(new Label { Text = "Example Question", Dock = DockStyle.Fill, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) }, 0, 2);
+        examplesLayout.Controls.Add(new Label { Text = _ui.Get("Example Question"), Dock = DockStyle.Fill, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) }, 0, 2);
         examplesLayout.Controls.Add(cboExamples, 0, 3);
         examplesLayout.Controls.Add(lblExamplesHint, 0, 4);
 
-        var examplesGroup = new GroupBox { Text = "Quick Start", Dock = DockStyle.Fill };
+        var examplesGroup = new GroupBox { Text = _ui.Get("Quick Start"), Dock = DockStyle.Fill };
         examplesGroup.Controls.Add(examplesLayout);
 
         // ── Question section ───────────────────────────────────────────────
@@ -463,7 +474,7 @@ namespace DBADashGUI.AI
 
         var questionLabel = new Label
         {
-            Text = "Question",
+            Text = _ui.Get("Question"),
             AutoSize = true,
             Dock = DockStyle.Left,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
@@ -514,7 +525,7 @@ namespace DBADashGUI.AI
         feedbackPanel.Controls.Add(btnThumbsUp, 1, 0);
         feedbackPanel.Controls.Add(btnThumbsDown, 2, 0);
 
-        var summaryGroup = new GroupBox { Text = "AI Summary", Dock = DockStyle.Fill };
+        var summaryGroup = new GroupBox { Text = _ui.Get("AI Summary"), Dock = DockStyle.Fill };
         summaryGroup.Controls.Add(tabSummary);
         summaryGroup.Controls.Add(feedbackPanel);
 
@@ -617,11 +628,11 @@ namespace DBADashGUI.AI
                     if (retryResponse.IsSuccessStatusCode)
                         await ParseExamplesFromResponse(retryResponse);
                     else
-                        ShowStatusWarning($"⚠ Could not load examples: {retryResponse.StatusCode}");
+                        ShowStatusWarning($"⚠ {_ui.Get("Could not load examples")}: {retryResponse.StatusCode}");
                 }
                 else
                 {
-                    ShowStatusWarning("⚠ Authentication failed and no API key available for retry.");
+                    ShowStatusWarning($"⚠ {_ui.Get("Authentication failed and no API key available for retry.")}");
                 }
             }
             else if (response.IsSuccessStatusCode)
@@ -630,17 +641,17 @@ namespace DBADashGUI.AI
             }
             else
             {
-                ShowStatusWarning($"⚠ Could not load examples: {response.StatusCode}");
+                ShowStatusWarning($"⚠ {_ui.Get("Could not load examples")}: {response.StatusCode}");
             }
         }
         catch (Exception ex)
         {
-            ShowStatusWarning($"⚠ Could not load examples: {ex.Message}");
+            ShowStatusWarning($"⚠ {_ui.Get("Could not load examples")}: {ex.Message}");
         }
 
         if (_allExamples.Count == 0)
         {
-            cboCategory.Items.Add("(No examples available)");
+            cboCategory.Items.Add($"({_ui.Get("No examples available")})");
             cboCategory.SelectedIndex = 0;
             _seedingExamples = false;
             System.Diagnostics.Debug.WriteLine($"LoadExampleQuestionsAsync: No examples loaded. Total count: {_allExamples.Count}");
@@ -656,7 +667,7 @@ namespace DBADashGUI.AI
         });
 
         var categories = _allExamples.Select(e => e.Category).Distinct().OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
-        cboCategory.Items.Add("All Categories");
+        cboCategory.Items.Add(_ui.Get("All Categories"));
         foreach (var cat in categories)
             cboCategory.Items.Add(cat);
         cboCategory.SelectedIndex = 0;
@@ -732,7 +743,7 @@ namespace DBADashGUI.AI
             System.Diagnostics.Debug.WriteLine($"Failed to load models: {ex.Message}");
         }
 
-        cboModel.Items.Insert(0, new ModelItem("", "(Default - configured model)"));
+        cboModel.Items.Insert(0, new ModelItem("", $"({_ui.Get("Default - configured model")})"));
 
         cboModel.SelectedIndex = 0;
     }
@@ -767,7 +778,7 @@ namespace DBADashGUI.AI
         cboExamples.Items.Add(ExamplesPlaceholder);
 
         var selectedCategory = cboCategory.SelectedItem?.ToString();
-        var isAll = selectedCategory == "All Categories" || string.IsNullOrEmpty(selectedCategory);
+        var isAll = selectedCategory == _ui.Get("All Categories") || string.IsNullOrEmpty(selectedCategory);
 
         var filtered = isAll
             ? _allExamples
@@ -790,8 +801,8 @@ namespace DBADashGUI.AI
             _initRetryTimer.Stop();
             await RefreshConnectionAsync();
         };
-        _toolTip.SetToolTip(btnThumbsUp, "This response was helpful");
-        _toolTip.SetToolTip(btnThumbsDown, "This response was not helpful");
+        _toolTip.SetToolTip(btnThumbsUp, _ui.Get("This response was helpful"));
+        _toolTip.SetToolTip(btnThumbsDown, _ui.Get("This response was not helpful"));
         cboCategory.SelectedIndexChanged += (_, _) =>
         {
             if (_seedingExamples) return;
@@ -818,14 +829,14 @@ namespace DBADashGUI.AI
     {
         if (string.IsNullOrWhiteSpace(txtQuestion.Text))
         {
-            MessageBox.Show("Enter a question.", "AI Assistant", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(_ui.Get("Enter a question."), _ui.Get("AI Assistant"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         try
         {
             btnAsk.Enabled = false;
-            SetBusy(true, "Running AI analysis...");
+            SetBusy(true, _ui.Get("Running AI analysis..."));
             txtSummary.Text = string.Empty;
             txtJson.Text = string.Empty;
             lblConfidence.Visible = false;
@@ -874,8 +885,8 @@ namespace DBADashGUI.AI
                 if (!retryResponse.IsSuccessStatusCode)
                 {
                     txtJson.Text = body;
-                    MessageBox.Show($"AI request failed: {(int)retryResponse.StatusCode} {retryResponse.ReasonPhrase}\n\nPlease ensure the AI service is running and the API key is configured in the database.", 
-                        "AI Assistant", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show($"{_ui.Get("AI request failed")}: {(int)retryResponse.StatusCode} {retryResponse.ReasonPhrase}\n\n{_ui.Get("Please ensure the AI service is running and the API key is configured in the database.")}",
+                        _ui.Get("AI Assistant"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -896,7 +907,7 @@ namespace DBADashGUI.AI
             if (!response.IsSuccessStatusCode)
             {
                 txtJson.Text = body;
-                MessageBox.Show($"AI request failed: {(int)response.StatusCode} {response.ReasonPhrase}", "AI Assistant", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"{_ui.Get("AI request failed")}: {(int)response.StatusCode} {response.ReasonPhrase}", _ui.Get("AI Assistant"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -912,7 +923,7 @@ namespace DBADashGUI.AI
             // Show confidence label
             if (doc.RootElement.TryGetProperty("confidenceLabel", out var confEl))
             {
-                lblConfidence.Text = $"Confidence: {confEl.GetString()}";
+                lblConfidence.Text = $"{_ui.Get("Confidence")}: {_ui.Get(confEl.GetString() ?? string.Empty)}";
                 lblConfidence.Visible = true;
             }
             else
@@ -937,7 +948,7 @@ namespace DBADashGUI.AI
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "AI Assistant", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(ex.Message, _ui.Get("AI Assistant"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
@@ -1025,7 +1036,7 @@ namespace DBADashGUI.AI
         progressRunning.Visible = isBusy;
         lblStatus.Visible = isBusy;
         lblStatus.Text = isBusy ? statusMessage : string.Empty;
-        btnAsk.Text = isBusy ? "Working..." : "Ask";
+        btnAsk.Text = isBusy ? _ui.Get("Working...") : _ui.Get("Ask");
     }
 
     private string BuildUrl(string path)

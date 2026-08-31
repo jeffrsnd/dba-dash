@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\system-prompt.txt" />
+    <EmbeddedResource Include="Prompts\response-culture.pt-BR.txt" LogicalName="DBADashAI.Prompts.response-culture.pt-BR.txt" WithCulture="false" />
+    <EmbeddedResource Include="Localization\ai-examples.pt-BR.json" LogicalName="DBADashAI.Localization.ai-examples.pt-BR.json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>
