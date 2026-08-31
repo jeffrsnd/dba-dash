@@ -147,6 +147,7 @@ if (securityEnabled)
 // registrations once during construction, then discards the scope.
 builder.Services.AddSingleton<ToolSimilarityScorer>();
 builder.Services.AddSingleton<SystemPromptLoader>();
+builder.Services.AddSingleton<AiExampleLocalizer>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<SqlToolExecutor>();
 builder.Services.AddScoped<AiChatClient>();
@@ -316,6 +317,7 @@ ApplyAuth(app.MapGet("/api/ai/diagnostics", (IConfiguration config, IHttpClientF
         azureOpenAI = new { endpoint = azureEndpoint, apiKey = azureKey, deployment = azureDeployment },
         anthropic = new { baseUrl = anthropicUrl, apiKey = anthropicKey, model = anthropicModel, version = anthropicVersion },
         security = new { enabled = securityEnabledStatus },
+        localization = new { responseCulture = config["AI:ResponseCulture"] ?? "" },
         systemPrompt = new { source = systemPromptLoader.Source, length = systemPromptLoader.Prompt.Length },
         utc = DateTime.UtcNow
     });
@@ -417,19 +419,19 @@ ApplyAuth(app.MapGet("/api/ai/tools", (IEnumerable<IAiTool> tools) =>
     return Results.Ok(result);
 }));
 
-ApplyAuth(app.MapGet("/api/ai/examples", async (SqlToolExecutor sql, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+ApplyAuth(app.MapGet("/api/ai/examples", async (SqlToolExecutor sql, AiExampleLocalizer localizer, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
 {
     try
     {
         var rows = await sql.QueryNoParamsAsync("AI.ExampleQuestions_Get", cancellationToken);
 
         var grouped = rows
-            .GroupBy(r => r.TryGetValue("Category", out var c) && c is not null ? c.ToString() ?? "" : "")
+            .GroupBy(r => localizer.LocalizeCategory(r.TryGetValue("Category", out var c) && c is not null ? c.ToString() ?? "" : ""))
             .Where(g => !string.IsNullOrWhiteSpace(g.Key))
             .Select(g => new
             {
                 category = g.Key,
-                questions = g.Select(r => r.TryGetValue("Question", out var q) && q is not null ? q.ToString() ?? "" : "")
+                questions = g.Select(r => localizer.LocalizeQuestion(r.TryGetValue("Question", out var q) && q is not null ? q.ToString() ?? "" : ""))
                              .Where(q => !string.IsNullOrWhiteSpace(q))
                              .ToList()
             })
@@ -446,10 +448,22 @@ ApplyAuth(app.MapGet("/api/ai/examples", async (SqlToolExecutor sql, ILoggerFact
     }
 }));
 
-ApplyAuth(app.MapGet("/api/ai/models", async (SqlToolExecutor sql, CancellationToken cancellationToken) =>
+ApplyAuth(app.MapGet("/api/ai/models", async (IConfiguration configuration, SqlToolExecutor sql, CancellationToken cancellationToken) =>
 {
     try
     {
+        var configuredModels = configuration.GetSection("AI:Models").GetChildren()
+            .Select(item => new
+            {
+                modelName = item["ModelName"]?.Trim() ?? "",
+                displayName = item["DisplayName"]?.Trim() ?? item["ModelName"]?.Trim() ?? ""
+            })
+            .Where(model => !string.IsNullOrWhiteSpace(model.modelName))
+            .ToList();
+
+        if (configuredModels.Count > 0)
+            return Results.Ok(configuredModels);
+
         var rows = await sql.QueryNoParamsAsync("AI.Models_Get", cancellationToken);
         var models = rows.Select(r => new
         {

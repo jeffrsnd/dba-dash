@@ -123,6 +123,52 @@ For Anthropic via **Azure Foundry**, set `BaseUrl` to the base Foundry URL (endi
 
 If `AI:Provider` is not set, the service auto-selects the first fully-configured provider in the order: AzureOpenAI → Anthropic.
 
+#### Local model with LM Studio
+
+LM Studio 0.4.1 or later exposes an Anthropic-compatible `/v1/messages` endpoint. This allows DBA Dash AI to run entirely on the local machine without sending repository data to a cloud LLM.
+
+Start the LM Studio server on port `1234`, load a tool-capable instruct model with the identifier `dbadash-local`, and add the following to `appsettings.local.json`:
+
+```json
+{
+  "AI": {
+    "Provider": "Anthropic",
+    "ResponseCulture": "pt-BR",
+    "MaxPromptDataChars": 12000,
+    "MaxRowsPerResultSet": 10,
+    "Models": [
+      {
+        "ModelName": "dbadash-local",
+        "DisplayName": "Granite 4 Micro (Local)"
+      }
+    ]
+  },
+  "Anthropic": {
+    "BaseUrl": "http://localhost:1234",
+    "ApiKey": "lmstudio",
+    "Model": "dbadash-local",
+    "Version": "2023-06-01",
+    "MaxTokens": 512
+  }
+}
+```
+
+`ApiKey` is only a local compatibility value when LM Studio authentication is disabled. If LM Studio authentication is enabled, use its local API token instead. Keep the default loopback binding unless other computers genuinely need access.
+
+### Localization and prompt customization
+
+`AI:ResponseCulture` controls built-in response-language instructions and localized Quick Start examples. The fork currently includes `pt-BR`; unsupported cultures safely fall back to the repository's original English examples.
+
+| Key | Description |
+|---|---|
+| `ResponseCulture` | Response and Quick Start culture, such as `pt-BR`. Empty keeps the default behavior. |
+| `ExampleTranslationsPath` | Optional JSON translation file that overrides the embedded culture resource. |
+| `AdditionalSystemPromptPath` | Appends local instructions to the full built-in DBA prompt. Prefer this over replacing the prompt. |
+| `SystemPromptPath` | Replaces the complete built-in system prompt. Use only when you intend to maintain the full tool and output contract. |
+| `Models` | Optional model list shown by the GUI. When empty, models continue to come from `AI.Models` in the repository. |
+
+The additional culture prompt avoids the repetitive `Summary / Top Findings / Recommended Actions / Confidence` template for simple questions. Confidence remains available in the GUI footer.
+
 ### Registration
 
 ```json

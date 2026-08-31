@@ -37,6 +37,43 @@ namespace DBADashAI.Services
 
         private static (string prompt, string source) Load(IConfiguration configuration, ILogger logger)
         {
+            var (basePrompt, baseSource) = LoadBasePrompt(configuration, logger);
+            var additions = new List<(string Text, string Source)>();
+
+            var additionalPath = configuration["AI:AdditionalSystemPromptPath"]?.Trim();
+            if (!string.IsNullOrWhiteSpace(additionalPath))
+            {
+                var fullPath = Path.IsPathRooted(additionalPath)
+                    ? additionalPath
+                    : Path.Combine(AppContext.BaseDirectory, additionalPath);
+                var text = File.Exists(fullPath) ? File.ReadAllText(fullPath).Trim() : string.Empty;
+                if (!string.IsNullOrWhiteSpace(text))
+                    additions.Add((text, $"additional prompt: {fullPath}"));
+                else
+                    logger.LogWarning("AI:AdditionalSystemPromptPath '{Path}' was not found or is empty", fullPath);
+            }
+
+            var culture = configuration["AI:ResponseCulture"]?.Trim();
+            if (!string.IsNullOrWhiteSpace(culture) && !culture.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            {
+                var resourceName = $"DBADashAI.Prompts.response-culture.{culture}.txt";
+                var text = ReadEmbeddedResource(resourceName, required: false);
+                if (!string.IsNullOrWhiteSpace(text))
+                    additions.Add((text, $"culture prompt: {culture}"));
+                else
+                    logger.LogWarning("No embedded response-culture prompt found for {Culture}", culture);
+            }
+
+            if (additions.Count == 0)
+                return (basePrompt, baseSource);
+
+            return (
+                string.Join("\n\n", new[] { basePrompt }.Concat(additions.Select(a => a.Text))),
+                string.Join(" + ", new[] { baseSource }.Concat(additions.Select(a => a.Source))));
+        }
+
+        private static (string prompt, string source) LoadBasePrompt(IConfiguration configuration, ILogger logger)
+        {
             // 1. Explicit path from configuration.
             var configPath = configuration["AI:SystemPromptPath"];
             if (!string.IsNullOrWhiteSpace(configPath))
@@ -67,16 +104,19 @@ namespace DBADashAI.Services
             }
 
             // 3. Embedded resource — always present, never missing.
-            return (ReadEmbeddedResource(), $"embedded resource: {EmbeddedResourceName}");
+            return (ReadEmbeddedResource(EmbeddedResourceName, required: true)!, $"embedded resource: {EmbeddedResourceName}");
         }
 
-        private static string ReadEmbeddedResource()
+        private static string? ReadEmbeddedResource(string resourceName, bool required)
         {
             var assembly = Assembly.GetExecutingAssembly();
-            using var stream = assembly.GetManifestResourceStream(EmbeddedResourceName)
-                ?? throw new InvalidOperationException(
-                    $"Embedded resource '{EmbeddedResourceName}' not found. " +
-                    "Ensure Prompts/system-prompt.txt is marked as EmbeddedResource in the project file.");
+            using var stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream is null)
+            {
+                if (!required)
+                    return null;
+                throw new InvalidOperationException($"Embedded resource '{resourceName}' not found.");
+            }
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd().Trim();
         }
